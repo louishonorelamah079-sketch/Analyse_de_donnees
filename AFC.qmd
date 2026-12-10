@@ -1,0 +1,819 @@
+---
+title: "TP_ANALYSE_FACTORIEL_CORRESPONDANCES"
+author: "LAMAH LOUIS HONORE"
+format: html
+editor: visual
+---
+
+# Chargement des packages
+
+```{r}
+library(ca) 
+library(knitr)
+library(ggrepel)
+library("FactoMineR") 
+library("factoextra")
+library("questionr")
+library("forcats")
+library("labelled")
+library("dplyr")
+library("plyr")
+library("xtable")
+library("ggplot2")
+library("ggstats")
+library("gtsummary")
+library("readxl")
+library("corrplot")
+```
+
+# Importation de la base
+
+```{r}
+# Définir l'URL du fichier
+url <- "https://raw.githubusercontent.com/louishonorelamah079-sketch/Analyse_de_donnees/main/BASEAFC08122015.xls"
+
+download.file(url, destfile = "BASEAFC08122015.xls", mode = "wb")
+
+
+# Importer les données
+BASEAFC <- read_excel("BASEAFC08122015.xls")
+
+# Afficher les premières lignes pour vérifier
+head(BASEAFC)
+
+```
+
+# Corrélation entre le niveau d'éducation et le statut économique des séniors
+
+```{r}
+# Taleau de contingence
+
+TAB0 = table(BASEAFC$stateco,BASEAFC$educ) #tableau bivarié des effectifs(statut eco en ligne et niveau d'instruction en colonne)
+TAB0
+
+TAB1=prop(TAB0)  #tableau bivarié des fréquences
+TAB1
+```
+
+```{r}
+# TABLEAU PROFIL COLONNE
+TAB2 = cprop(TAB0)
+TAB2
+```
+
+#### commentaire 1 :on peut suspecter certaines liaisons entre certaines modalités.
+
+```{r}
+# TABLEAU PROFIL LIGNE
+TAB3 = rprop(TAB0)
+TAB3
+```
+
+#### commentaire 2 :Les fonctionnaires et les menageres présentent des observations completement différentes .
+
+#### Si on prend entrepreneur et commerçant au niveau de supérieur c'est completement different car au supérieur on constate que l'on a 2,9 et au niveau de l'entreppreneur 16.
+
+## Graphique
+
+```{r}
+# Répartion par variable ligne, selon variable colonne
+BASEAFC = na.omit(BASEAFC)
+
+
+ggplot(BASEAFC) + 
+  aes(x = educ, fill = stateco) + 
+  geom_bar(position = "fill") + 
+  labs(x = "Niveau d'instruction", fill = "Statut économique", y = "Proportion") + 
+  scale_y_continuous(labels = scales::percent)
+
+
+
+```
+
+```{r}
+ggplot(BASEAFC) +
+  aes(x = educ,  fill = stateco,  by = stateco,
+    label = scales::percent(after_stat(prop), accuracy = .1)  ) +
+  geom_bar(position = "fill") +
+  geom_text( stat = "prop",  position = position_fill(.5) ) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "Niveau d'instruction", fill = "Statut économique", y = "Proportion") 
+```
+
+# TEST DE KHIDEUX
+
+```{r}
+###### Test de Khi 2 
+
+## Test Indépendance contre Liaison
+
+test = chisq.test(TAB0)
+test
+
+```
+
+commentaire : ici il faut connaitre l'hypothese H0 (independance :absence de liaison entre nos elements ) H1: liaison entre nos differents éléments .lorsque la P.Value est inferieure à notre seuil qui est 5% on conserve l'hypothèse H0 dans le cas contraire on la rejette et on prend H1
+
+####ici notre p-value \< 2.2e-16 est inférieur à 5% donc on rejette H0. il existe une liaison entre le statut economique et l'education
+
+```{r}
+# TAbleau des effectifs théoriques
+test$expected 
+```
+
+### Le tableau des effectis théoriques contient des effectifs qui sont inférieurs à 5. C'est pourquoi c'est écrit "L'approximation du khi-2 est peut-être incorrecte"
+
+### L'ideale est que tous les effectifs théoriques doivent être supérieur à 5 pour avoir une bonne convergence du test de khi2.
+
+```{r}
+## Intensité de liaison
+
+cramer.v(TAB0)
+#>.5        high association
+#.3 to .5   moderate association
+#.1 to .3   low association
+#0 to .1    little if any association
+```
+
+#### commentaire ici notre v de cramer est inferieur à 0,3 donc we have a low association ou faible association entre ces deux variables
+
+```{r}
+## Contribution des couples
+# Résidus
+test$residuals
+```
+
+```{r}
+corrplot(test$residuals, is.cor = FALSE)
+
+```
+
+# **1. La relation la plus forte : Fonctionnaire × Supérieur**
+
+La plus grosse bulle **bleue foncée** est clairement sur :
+
+### **Fonctionnaire** × **Supérieur**
+
+### Interprétation :
+
+-   Les individus ayant un **niveau d’éducation supérieur** sont **beaucoup plus souvent Fonctionnaires** que ce que prédirait le hasard.
+
+-   C’est la **liaison la plus dominante** du tableau.
+
+-   **Conclusion :**\
+    **L’accès à la fonction publique est fortement lié au niveau d’études élevé.**
+
+#  2. Autres associations positives (bleu clair)
+
+### **Commerçant(e) × Primaire / Secondaire**
+
+-   Les commerçants apparaissent surtout parmi les personnes ayant un **niveau primaire ou secondaire**.
+
+-   Pas au niveau supérieur.
+
+###  **Artisan/Ouvrier/Paysan × Primaire**
+
+-   Ces métiers sont sur-représentés parmi les personnes **peu ou moyennement scolarisées**.
+
+###  **Autre indépendant × Primaire/Supérieur (faible lien)**
+
+-   Quelques associations existent mais beaucoup plus faibles.
+
+#  3. Associations négatives (rouge)
+
+### **Fonctionnaire × niveaux faibles (Alphabétisé / Non scolarisé / Primaire / Secondaire)**
+
+-   Les fonctionnaires sont **moins** souvent issus des niveaux faibles et moyens.
+
+-   Logique : la fonction publique exige un niveau de diplôme élevé
+
+    **Ménagère × Supérieur**
+
+-   Les femmes ménagères sont **nettement sous-représentées** parmi les diplômées du supérieur.
+
+###  **Artisan/Ouvrier/Paysan × Supérieur**
+
+-   Très peu de personnes ayant un niveau supérieur exercent ces métiers manu
+
+```{r}
+# Contribution = Carré des résidus
+test$residuals^2
+```
+
+```{r}
+corrplot(test$residuals^2, is.cor = FALSE)
+```
+
+#### L’analyse révèle une structure très asymétrique du tableau : la modalité “Fonctionnaire” associée au niveau “Supérieur” contribue de façon écrasante au khi-deux total et constitue l’axe principal de différenciation. Les autres associations, bien que présentes, demeurent marginales. Cela indique que le niveau d’éducation supérieur est le déterminant majeur du statut économique dans la population étudiée, tandis que les niveaux d’éducation faibles ou moyens se répartissent plus uniformément entre les catégories économiques.
+
+```{r}
+# Contribution (%)
+pcontrib = 100 * test$residuals^2 / test$statistic
+pcontrib
+```
+
+```{r}
+corrplot(pcontrib, is.cor = FALSE)
+```
+
+#### L'analyse des contributions montre que la structure du tableau éduc × statut économique est dominée par l’association “Supérieur–Fonctionnaire”, qui représente de loin la contribution la plus élevée au khi-deux total. Cette modalité agit comme point d’attraction principal de l’axe 1 de l’AFC. Les autres associations, telles que “Primaire–Artisan/Ouvrier/Paysan” ou “Secondaire–Commerçant(e)”, restent marginales et contribuent faiblement à la structuration des axes. Les niveaux d’éducation faibles (alphabétisé ou non scolarisé) et les statuts tels que “Retraité/Sans emploi” ou “Entrepreneur(e)” n’apportent pratiquement aucune information discriminante. Ainsi, l’opposition principale se fait entre les individus diplômés du supérieur, fortement surreprésentés dans la fonction publique, et l’ensemble des autres catégories, dont la distribution apparaît plus diffuse.
+
+# AFC sur le tableau de contingence
+
+```{r}
+###### AFC
+
+resultatafc = CA(TAB0)
+```
+
+# AFC avec les pondérations et variables supplémentaires
+
+### Identification des types de variables
+
+1.  Variables quali active
+
+2.  Variables quali sup
+
+```{r}
+pon_sen <- scan(text = "
+663
+663
+663
+663
+995
+995
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+663
+183
+183
+183
+183
+183
+183
+183
+183
+183
+183
+183
+183
+183
+183
+183
+183
+184
+184
+184
+184
+184
+184
+184
+184
+184
+184
+184
+246
+246
+246
+184
+184
+184
+184
+184
+111
+111
+111
+111
+111
+111
+111
+111
+111
+111
+111
+111
+111
+221
+111
+302
+302
+302
+302
+605
+302
+302
+302
+302
+302
+302
+302
+205
+205
+205
+205
+205
+205
+410
+205
+205
+205
+205
+205
+205
+205
+205
+205
+205
+217
+217
+217
+217
+217
+217
+217
+217
+236
+236
+472
+236
+236
+236
+236
+236
+236
+236
+129
+129
+129
+129
+129
+129
+129
+129
+258
+129
+129
+129
+129
+129
+273
+1364
+273
+273
+273
+273
+273
+273
+273
+273
+453
+453
+453
+905
+453
+453
+453
+453
+453
+453
+453
+453
+453
+645
+1290
+645
+645
+645
+645
+645
+645
+645
+645
+514
+514
+514
+514
+514
+514
+514
+1028
+514
+514
+514
+514
+877
+1316
+877
+439
+439
+439
+439
+439
+439
+439
+439
+439
+439
+311
+311
+311
+311
+311
+311
+311
+311
+311
+311
+311
+1480
+740
+740
+740
+740
+740
+740
+740
+740
+253
+253
+253
+253
+253
+253
+253
+253
+253
+253
+253
+253
+253
+253
+506
+253
+253
+253
+253
+1767
+884
+884
+884
+884
+884
+884
+884
+1767
+1767
+274
+274
+822
+274
+274
+274
+274
+548
+274
+274
+274
+548
+657
+657
+657
+657
+657
+657
+657
+657
+657
+657
+876
+876
+876
+657
+657
+657
+657
+657
+657
+657
+657
+657
+657
+657
+657
+657
+657
+657
+463
+463
+463
+463
+463
+463
+463
+463
+463
+463
+463
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+150
+225
+225
+150
+150
+150
+300
+656
+656
+1313
+656
+656
+656
+656
+656
+656
+656
+108
+108
+108
+163
+163
+108
+108
+108
+108
+108
+325
+108
+108
+108
+108
+108
+217
+108
+108
+108
+108
+108
+101
+101
+101
+101
+101
+101
+101
+101
+101
+101
+101
+202
+101
+101
+101
+101
+101
+101
+101
+191
+191
+191
+191
+191
+191
+191
+191
+191
+381
+191
+191
+191
+191
+191
+191
+191
+191
+191
+191
+191
+572
+572
+572
+1145
+572
+572
+572
+572
+1477
+1477
+2954
+1477
+1477
+1477
+1477
+1477
+2954
+1477
+2954
+2954
+1477
+1477
+1477
+1477
+653
+653
+653
+653
+653
+653
+653
+653
+653
+653
+653
+653
+653
+653
+653
+653
+653
+1306
+653
+653
+653
+653
+1249
+1249
+1249
+1249
+1249
+1249
+2241
+1121
+1121
+1121
+1121
+1121
+1121
+558
+558
+558
+558
+558
+558
+558
+558
+558
+558
+396
+396
+396
+396
+396
+396
+396
+396
+396
+396
+396
+396
+396
+396
+396
+396
+396
+456
+456
+456
+456
+456
+456
+456
+456
+456
+456
+456
+456
+456
+456
+456
+")
+
+```
+
+```{r}
+## 1. Facteurs + pondération dans la base ----
+BASEAFC$stateco <- factor(BASEAFC$stateco)
+BASEAFC$educ    <- factor(BASEAFC$educ)
+BASEAFC$sexe    <- factor(BASEAFC$sexe)
+BASEAFC$agegrp2 <- factor(BASEAFC$agegrp2)
+BASEAFC$sitmat  <- factor(BASEAFC$sitmat)
+
+BASEAFC$pon_sen <- pon_sen   # si ce n’est pas déjà fait
+
+## 2. Tableau de contingence pondéré stateco x educ (AFC de base) ----
+TAB0 <- xtabs(pon_sen ~ stateco + educ, data = BASEAFC)
+
+res.ca <- CA(TAB0, graph = FALSE)  # c’est ton graphe de départ
+
+```
+
+```{r}
+build_sup_rows <- function(var_name) {
+  mods <- levels(BASEAFC[[var_name]])
+  
+  sup_list <- lapply(mods, function(mod) {
+    # Sous-base pour la modalité
+    sous_base <- BASEAFC[BASEAFC[[var_name]] == mod, ]
+    
+    if (nrow(sous_base) == 0) {
+      # au cas où une modalité serait vide
+      full <- rep(0, ncol(TAB0))
+      names(full) <- colnames(TAB0)
+      return(full)
+    }
+    
+    # Agrégation des poids par niveau d'éducation
+    # (pas de formule, donc pas de problème de longueurs)
+    tab_mod <- rowsum(sous_base$pon_sen, sous_base$educ)
+    # tab_mod est une matrice à 1 colonne, avec rownames = modalités d'educ
+    
+    # Vecteur complet aligné sur les colonnes de TAB0
+    full <- rep(0, ncol(TAB0))
+    names(full) <- colnames(TAB0)
+    full[rownames(tab_mod)] <- as.numeric(tab_mod[, 1])
+    full
+  })
+  
+  mat <- do.call(rbind, sup_list)
+  rownames(mat) <- paste(var_name, mods, sep = ":")
+  mat
+}
+
+```
+
+```{r}
+sup_sexe    <- build_sup_rows("sexe")
+sup_agegrp2 <- build_sup_rows("agegrp2")
+sup_sitmat  <- build_sup_rows("sitmat")
+
+sup_all <- rbind(sup_sexe, sup_agegrp2, sup_sitmat)
+# Retirer tout ce qui est avant les deux-points
+rownames(sup_all) <- sub(".*:", "", rownames(sup_all))
+
+```
+
+```{r}
+TAB_all <- rbind(TAB0, sup_all)
+
+idx_sup <- (nrow(TAB0) + 1) : nrow(TAB_all)
+
+res.ca_sup <- CA(TAB_all,
+                 row.sup = idx_sup,
+                 graph   = FALSE)
+
+```
+
+```{r}
+fviz_ca_biplot(
+  res.ca_sup,
+  repel       = TRUE,
+  col.row     = "blue",       # stateco (actifs)
+  col.col     = "red",        # educ (actifs)
+  col.row.sup = "darkgreen"   # sexe / agegrp2 / sitmat projetés
+)
+```
