@@ -1,0 +1,330 @@
+---
+title: "TP_ACM"
+author: "LAMH LOUIS HONORE"
+format: html
+editor: visual
+---
+
+### Chargement des packages
+
+```{r}
+library("questionr")
+library("forcats")
+library("labelled")
+library(FactoMineR)    # Pour l'ACM
+library(factoextra)    # Pour les visualisations
+library(ggplot2)       # Pour les graphiques avancés
+library(ggrepel)       # Pour éviter le chevauchement des labels
+library(corrplot)      # Pour les matrices de corrélation
+library(dplyr)         # Pour la manipulation des données
+library(RColorBrewer)  # Pour les palettes de couleurs
+library("plyr")
+library(readxl)
+
+
+```
+
+### Importation de la base
+
+```{r}
+BASESENIORACM <- read_excel("C:/Users/hp/OneDrive - ENSEA/Bureau/ADD_ENSEA/BASESENIORACM.xlsx")
+# Supprimer les observations avec valeurs manquantes
+BASESENIORACM = na.omit(BASESENIORACM)
+```
+
+### Analyse univariée
+
+```{r}
+describe(BASESENIORACM$marchl)
+
+```
+
+Interprétation : Plus de la moitié de la population n'ont pas de difficultés à marcher cependant 13% rencontre des difficultés à marcher.
+
+```{r}
+freq(BASESENIORACM$assis)
+```
+
+```{r}
+# Graphiques
+
+# Education
+ggplot(data = BASESENIORACM, aes(x = debout)) + geom_bar(aes(y = 100*(..count..)/sum(..count..)))  + ylab("Pourcentage (%)") + xlab("Se lever d'une chaise")
+
+
+
+```
+
+```{r}
+# Situation matrimoniale
+ggplot(data = BASESENIORACM) + geom_bar(mapping = aes(x = 1, fill = escalplus), position = "fill") + ylim(0,1)  + coord_polar(theta = "y") +  scale_fill_brewer(type = "qual", palette = 2) + ylab("") + xlab("") + theme_void()
+
+
+
+```
+
+```{r}
+## Variables illustratives quantitatives : Moyenne, Médiane, Ecart type ; Histogramme, Boîte à moustache
+```
+
+```{r}
+BASESENIORACM$marchl = as.factor(BASESENIORACM$marchl)
+BASESENIORACM$assis = as.factor(BASESENIORACM$assis)
+BASESENIORACM$debout = as.factor(BASESENIORACM$debout)
+BASESENIORACM$escalplus = as.factor(BASESENIORACM$escalplus)
+BASESENIORACM$genou = as.factor(BASESENIORACM$genou)
+BASESENIORACM$epaul = as.factor(BASESENIORACM$epaul)
+BASESENIORACM$pousser = as.factor(BASESENIORACM$pousser)
+BASESENIORACM$soulever = as.factor(BASESENIORACM$soulever)
+BASESENIORACM$ramasser = as.factor(BASESENIORACM$ramasser)
+BASESENIORACM$zone = as.factor(BASESENIORACM$zone)
+BASESENIORACM$sexe = as.factor(BASESENIORACM$sexe)
+
+```
+
+```{r}
+acm_result = MCA(BASESENIORACM,quanti.sup = c(1),quali.sup = c(11,12))
+names(acm_result)
+# Agrandir le graphe
+plot(acm_result, choix="ind",xlim = c(-3,3), title="Plan factoriel (1,2)",invisible=c("ind"),label = c("all"), axes=c(1,2))
+
+```
+
+```{r}
+#### Choix des axes
+
+#### Bilan des valeurs propres
+acm_result$eig
+fviz_eig(acm_result)
+
+## Critère du coude : axe 1
+## Critère de kaiser : axes 1 à 5
+## Critère du pourcentage cumulé 60% : axes 1 à 7
+```
+
+Le critère du coude permet de retenir 3 axes
+
+Le critère de kaiser permet de retenir 6 axes ( \>0.11(moyenne des valeurs propres)
+
+Le critère du pourcentage cumulé permet de retenir 8 axes.
+
+```{r}
+sum(acm_result$eig[, 1])
+```
+
+### Correction de Benzecri
+
+```{r}
+### Correction de Benzecri
+# Sélection des dimensions dont l'inertie est supérieure à l'inertie moyenne.
+p=9 # nombre de variables actives
+lambda = acm_result$eig[,1] # vecteur des valeurs propres ou inerties initiales
+lambdaT = which(lambda>=1/p) # Identifier les dimensions vérifiant le critère de Kaiser
+lambdaT
+
+# Correction des valeurs propres des dimensions sélectionnées
+lambdaC = lambda
+lambdaC=( p/(p-1) )*( lambdaC[lambdaT]-(1/p) )^2 # correction
+
+#Pourcentages des variances expliquées
+lambdaCp = ( lambdaC/sum(lambdaC) )
+
+#Pourcentages cumulées des variances expliquées
+cum = 100*cumsum( lambdaC/sum(lambdaC) )
+correc = cbind(lambdaC,lambdaCp,cum)
+correc = as.data.frame(correc)
+colnames(correc) = c("Inertie corrigée","Pourcentage","Cumul des pourcentages (%)")
+
+correc
+#fviz_eig(correc)
+barplot(correc[,1], main = "Bilan des valeurs propres corrigées", ylim = c(0,0.12))
+#barplot(acm_result$eig[,1], main = "Bilan des valeurs propres", ylim = c(0,0.5))
+## Critère du coude : axe 1
+## Critère du pourcentage cumulé 60% : axes 1
+
+### Contributions des variables actives
+# Tâche : Identifier les modalités qui contribuent plus à la formation d'un axe
+acm_result$var$contrib
+
+## Axe 1 :
+# Contribution moyenne sur l'axe 1 : 100 * Inertie(axe1) / Nombre de modalités
+
+100*acm_result$eig[1,1]/nrow(acm_result$var$contrib)
+
+sort(acm_result$var$contrib[,1], decreasing = TRUE)
+
+```
+
+### Selon le coude, on retient 2 axes factoriels.
+
+### Selon le critère du pourcentage cumulé on retient 1 axe.
+
+### On retient les deux premiers axes factoriels
+
+```{r}
+acm_result$var$cos2
+```
+
+```{r}
+sort(acm_result$var$cos2[,1], decreasing = TRUE)
+```
+
+```{r}
+sort(acm_result$var$contrib[,1], decreasing = TRUE)
+```
+
+```{r}
+# contribution
+acm_result$var$contrib
+# Afficher les cos2 par ordre décroissant
+sort(acm_result$var$contrib[,1], decreasing = TRUE)
+# Coordonnées
+acm_result$var$coord
+
+```
+
+```{r}
+
+
+# TPACM5
+theme_custom <- theme_minimal() +
+  theme(
+    plot.title = element_text(size = 16, face = "bold", hjust = 0.5),
+    plot.subtitle = element_text(size = 12, hjust = 0.5, color = "gray40"),
+    axis.title = element_text(size = 12, face = "bold"),
+    axis.text = element_text(size = 10),
+    legend.title = element_text(size = 11, face = "bold"),
+    legend.text = element_text(size = 10),
+    panel.grid.major = element_line(color = "gray90", linewidth = 0.2),
+    panel.grid.minor = element_blank()
+  )
+fviz_screeplot(acm_result, 
+               addlabels = TRUE, 
+               barfill = "#2E86AB",
+               barcolor = "#2E86AB",
+               linecolor = "#A23B72",
+               ggtheme = theme_custom) +
+  labs(title = "Graphique des Valeurs Propres",
+       subtitle = "Pourcentage d'inertie expliquée par chaque dimension",
+       x = "Dimensions",
+       y = "Pourcentage d'Inertie") +
+  geom_hline(yintercept = mean(acm_result$eig[, 2]), 
+             linetype = "dashed", 
+             color = "red", 
+             size = 0.8) +
+  annotate("text", 
+           x = nrow(acm_result$eig)/2, 
+           y = mean(acm_result$eig[, 2]) + 1, 
+           label = paste("Moyenne =", round(mean(acm_result$eig[, 2]), 1), "%"),
+           color = "red", 
+           size = 4)
+
+```
+
+```{r}
+# Créer un dataframe pour ggplot
+var_coord <- as.data.frame(acm_result$var$coord[, 1:2])
+var_contrib <- acm_result$var$contrib[, 1]
+var_cos2 <- acm_result$var$cos2[, 1] + acm_result$var$cos2[, 2]
+```
+
+```         
+```
+
+```{r}
+
+
+# Thème
+theme_custom <- theme_minimal() +
+  theme(
+    plot.title = element_text(size = 16, face = "bold", hjust = 0.5),
+    plot.subtitle = element_text(size = 12, hjust = 0.5, color = "gray40"),
+    axis.title = element_text(size = 12, face = "bold"),
+    axis.text = element_text(size = 10),
+    legend.title = element_text(size = 11, face = "bold"),
+    legend.text = element_text(size = 10),
+    panel.grid.major = element_line(color = "gray90", linewidth = 0.2),
+    panel.grid.minor = element_blank()
+  )
+
+# ---------------------------
+# 1) Scree plot (valeurs propres)
+# ---------------------------
+p1 <- fviz_screeplot(acm_result,
+                     addlabels = TRUE,
+                     ggtheme = theme_custom) +
+  labs(title = "Graphique des Valeurs Propres",
+       subtitle = "Pourcentage d'inertie expliquée par chaque dimension",
+       x = "Dimensions",
+       y = "Pourcentage d'Inertie") +
+  geom_hline(yintercept = mean(acm_result$eig[, 2]),
+             linetype = "dashed",
+             color = "red",
+             linewidth = 0.8) +
+  annotate("text",
+           x = nrow(acm_result$eig)/2,
+           y = mean(acm_result$eig[, 2]) + 1,
+           label = paste("Moyenne =", round(mean(acm_result$eig[, 2]), 1), "%"),
+           color = "red",
+           size = 4)
+
+print(p1)
+
+
+```
+
+```{r}
+
+# ---------------------------
+# 2) Carte des modalités
+# ---------------------------
+p2 <- ggplot(var_coord, aes(x = `Dim 1`, y = `Dim 2`)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "gray70") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "gray70") +
+  geom_point(aes(size = var_contrib, color = var_cos2), alpha = 0.8) +
+  geom_text_repel(aes(label = rownames(var_coord)),
+                  size = 3.5,
+                  box.padding = 0.5,
+                  max.overlaps = 20) +
+  scale_color_gradientn(
+    colors = RColorBrewer::brewer.pal(9, "YlOrRd"),
+    name = "Qualité\n(Cos2)",
+    labels = scales::percent_format(scale = 1)
+  ) +
+  scale_size_continuous(
+    name = "Contribution\n(%)",
+    range = c(2, 8)
+  ) +
+  labs(
+    title = "Carte des modalités – ACM",
+    subtitle = "Taille = Contribution | Couleur = Qualité de représentation",
+    x = paste0("Dimension 1 (", round(acm_result$eig[1, 2], 1), "%)"),
+    y = paste0("Dimension 2 (", round(acm_result$eig[2, 2], 1), "%)")
+  ) +
+  theme_custom +
+  theme(legend.position = "right",
+        legend.box = "vertical")
+
+print(p2)
+```
+
+## Quarto
+
+Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+
+## Running Code
+
+When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
+
+```{r}
+1 + 1
+```
+
+You can add options to executable code like this
+
+```{r}
+#| echo: false
+2 * 2
+```
+
+The `echo: false` option disables the printing of code (only output is displayed).
